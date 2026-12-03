@@ -215,6 +215,28 @@
   .subject-card.hist:hover { border-color: #e0a458; background: #fffaf3; }
   .subject-card.gram:hover { border-color: #4fb38a; background: #f3fbf7; }
   .q-text { white-space: pre-line; }
+  /* 프린트물 형식 */
+  .sheet-start { border: 2px solid #4fb38a; background: #f3fbf7; border-radius: 14px; padding: 14px; margin-bottom: 18px; }
+  .sheet-start-title { font-weight: 800; color: #24734f; margin-bottom: 8px; }
+  .sheet-opts { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; font-size: .9rem; margin-bottom: 10px; }
+  .sheet-opts select { padding: 4px 6px; border-radius: 8px; border: 1px solid #ccc; }
+  .sheet-title { font-weight: 800; text-align: center; font-size: .95rem; line-height: 1.5; margin: 10px 0 4px; }
+  .sheet-title .c-to { color: #d64545; } .sheet-title .c-ing { color: #2f6fd6; }
+  .sheet-help { text-align: center; color: #999; font-size: .78rem; margin-bottom: 10px; }
+  .sheet { border: 1.5px solid #444; border-radius: 6px; overflow: hidden; margin-bottom: 16px; }
+  .sheet-row { display: grid; grid-template-columns: 2.2em 6.4em 1fr 1fr; align-items: center; border-top: 1px solid #bbb; min-height: 40px; }
+  .sheet-row > * { padding: 4px 6px; border-left: 1px solid #ddd; height: 100%; display: flex; align-items: center; flex-wrap: wrap; gap: 4px; }
+  .sheet-row > :first-child { border-left: none; justify-content: center; color: #777; font-size: .85rem; }
+  .sheet-head { background: #f2f2f2; font-weight: 800; font-size: .8rem; color: #555; min-height: 30px; border-top: none; }
+  .sheet-row.bad { background: #fff5f5; }
+  .s-en { font-weight: 700; color: #2d2456; }
+  .s-in { border: none; border-bottom: 1px dashed #bbb; font-size: 1rem; padding: 6px 2px; width: 100%; background: transparent; outline: none; font-family: inherit; }
+  .s-in:focus { border-bottom: 2px solid #7c5cff; background: #faf8ff; }
+  .s-res { font-size: .85rem; } .s-res.ok { color: #27ae60; }
+  .s-res.no s { color: #c0392b; margin-right: 4px; } .s-res.no b { color: #24734f; }
+  .s-fix { font-size: .7rem; padding: 2px 6px; border: 1px solid #aaa; border-radius: 6px; background: #fff; cursor: pointer; }
+  .s-why { font-size: .75rem; color: #8a6d1d; background: #fffbea; padding: 4px 8px; border-top: 1px dashed #e6d48a; }
+
   .subject-card .s-emoji { font-size: 2.4rem; flex-shrink: 0; }
   .subject-card .s-text { display: flex; flex-direction: column; gap: 4px; }
   .subject-card .s-name { font-size: 1.2rem; font-weight: 800; color: #2d2456; }
@@ -927,7 +949,7 @@ function speak(text) {
 }
 
 const app = document.getElementById("app");
-const APP_VERSION = "v2.2 (2026-12-03)"; // 수정할 때마다 올려주면 업데이트 확인이 쉬움
+const APP_VERSION = "v2.3 (2026-12-03)"; // 수정할 때마다 올려주면 업데이트 확인이 쉬움
 
 // ===== 시험 기록 (localStorage) =====
 const MODE_LABELS = { meaning: "📖 기본", spelling: "🔥 고난도", writing: "✍️ 최고난도" };
@@ -2435,6 +2457,158 @@ const GRAM_BANK = makeBank({ key: "gram", title: "영어 문법", emoji: "📝",
   hkey: "yuha-gram-history", wkey: "yuha-gram-wrong" });
 let QB = HIST_BANK;
 
+
+// ===== 영어 문법 — 프린트물 형식 (동사마다 뜻·역할을 직접 쓰기) =====
+// 뜻 채점: 아래 목록 중 하나와 같으면 정답 (띄어쓰기·~·괄호는 무시). 목록에 없는 맞는 뜻은
+// 채점 화면의 [맞게 쓴 거예요] 로 바로잡을 수 있다. 자주 나오는 답은 여기에 추가.
+const GRAM_OK = {
+  "put off": "미루다, 연기하다, 늦추다", "keep": "계속하다, 유지하다, 계속 ~하다",
+  "learn": "배우다, 익히다", "hate": "싫어하다, 몹시 싫어하다, 미워하다, 증오하다",
+  "quit": "그만두다, 끊다, 중단하다", "attempt": "시도하다, 꾀하다",
+  "fail": "실패하다, ~하지 못하다, 못하다", "plan": "계획하다, 계획을 세우다",
+  "practice": "연습하다", "prefer": "더 좋아하다, 선호하다",
+  "postpone": "연기하다, 미루다, 늦추다", "ask": "요청하다, 부탁하다, 묻다, 물어보다, 요구하다",
+  "manage": "해내다, 간신히 해내다, 관리하다, 운영하다", "promise": "약속하다",
+  "need": "필요로 하다, 필요하다", "deny": "부인하다, 부정하다, 거부하다",
+  "imagine": "상상하다", "enjoy": "즐기다", "resist": "참다, 저항하다, 견디다, 참아내다",
+  "decide": "결정하다, 결심하다", "dislike": "싫어하다", "want": "원하다",
+  "refuse": "거절하다, 거부하다", "pretend": "~인 척하다, 척하다, 가장하다",
+  "offer": "제안하다, 제공하다, 제의하다", "choose": "선택하다, 고르다",
+  "continue": "계속하다", "wish": "소망하다, 바라다, 원하다",
+  "recommend": "추천하다, 권하다", "suggest": "제안하다, 제의하다",
+  "consent": "동의하다, 승낙하다", "tell": "말하다, 이야기하다, 시키다",
+  "give up": "포기하다", "claim": "주장하다", "expect": "기대하다, 예상하다",
+  "begin": "시작하다", "love": "사랑하다, 아주 좋아하다, 좋아하다",
+  "mind": "꺼리다, 신경 쓰다, 싫어하다", "like": "좋아하다",
+  "appear": "~인 것 같다, 것 같다, 나타나다, 보이다", "would like": "~하고 싶다, 원하다",
+  "delay": "미루다, 연기하다, 늦추다", "hope": "바라다, 희망하다", "finish": "끝내다, 마치다",
+  "admit": "인정하다", "consider": "고려하다, 생각하다", "mention": "언급하다, 말하다",
+  "agree": "동의하다", "aim": "목표로 하다, 목표하다, 겨냥하다, 노리다",
+  "afford": "~할 여유가 있다, 여유가 있다", "avoid": "피하다",
+  "arrange": "준비하다, 계획을 짜다, 마련하다, 정하다",
+  "intend": "작정하다, ~할 작정이다, 의도하다"
+};
+const sheetNorm = t => String(t || "").toLowerCase().replace(/\([^)]*\)/g, "").replace(/[\s~.·,'"!?-]/g, "");
+function sheetMeanOk(v, typed) {
+  const ok = (GRAM_OK[v[0]] || v[1]).split(/,\s*/).concat(v[1].split(/,\s*/)).map(sheetNorm);
+  return String(typed || "").split(/[,/]/).map(sheetNorm).some(t => t && ok.includes(t));
+}
+function sheetRole(typed) {
+  const t = sheetNorm(typed);
+  if (/^(to|to부정사|투부정사|to부정|부정사|t)$/.test(t)) return "T";
+  if (/^(동명사|ing|동|g)$/.test(t)) return "G";
+  if (/^(둘다|둘다가능|둘|both|b)$/.test(t)) return "B";
+  return "";
+}
+
+function startGramSheet(idxs, round) {
+  state = { subject: "gramsheet", idxs, round: round || 1, startTime: Date.now() };
+  app.innerHTML = `
+    <div class="top-bar">
+      <span class="round-badge ${round > 1 ? "retry" : ""}">${round > 1 ? `✏️ 틀린 것 다시 쓰기 (${round}차)` : "📄 프린트물 시험"}</span>
+      <button class="btn-restart" id="btn-sheet-quit">🏠 처음으로</button>
+    </div>
+    <div class="sheet-title"><span class="c-to">to부정사</span>/<span class="c-ing">동명사</span> 또는
+      <span class="c-to">to부정사</span>와 <span class="c-ing">동명사</span> 둘 다 목적어로 갖는 3형식 동사</div>
+    <div class="sheet-help">뜻과 역할(<b>to부정사 / 동명사 / 둘 다</b>)을 쓰세요. Enter를 누르면 다음 칸으로 가요.</div>
+    <div class="sheet">
+      <div class="sheet-row sheet-head"><span>No</span><span>동사</span><span>뜻</span><span>역할</span></div>
+      ${idxs.map((i, n) => `
+        <div class="sheet-row" data-i="${i}">
+          <span class="s-no">${i < 29 ? i + 1 : i + 2}</span>
+          <span class="s-en">${escapeHtml(GRAM_VERBS[i][0])}</span>
+          <input class="s-in s-mean" data-n="${n * 2}" autocomplete="off" spellcheck="false">
+          <input class="s-in s-role" data-n="${n * 2 + 1}" autocomplete="off" spellcheck="false" list="role-list">
+        </div>`).join("")}
+    </div>
+    <datalist id="role-list"><option value="to부정사"><option value="동명사"><option value="둘 다"></datalist>
+    <button class="btn-primary" id="btn-sheet-grade">채점하기</button>`;
+  const ins = [...app.querySelectorAll(".s-in")];
+  ins.forEach((el, k) => el.addEventListener("keydown", e => {
+    if (e.key === "Enter") { e.preventDefault(); (ins[k + 1] || document.getElementById("btn-sheet-grade")).focus(); }
+  }));
+  document.getElementById("btn-sheet-quit").addEventListener("click", () => {
+    if (confirm("시험을 그만두고 처음 화면으로 갈까요? 쓴 답은 사라집니다.")) renderHistStart();
+  });
+  document.getElementById("btn-sheet-grade").addEventListener("click", () => {
+    const empty = ins.filter(x => !x.value.trim()).length;
+    if (empty && !confirm(`아직 빈칸이 ${empty}개 있어요. 그래도 채점할까요?`)) return;
+    gradeGramSheet(ins);
+  });
+  ins[0] && ins[0].focus();
+}
+
+function gradeGramSheet(ins) {
+  const rows = state.idxs.map((i, n) => {
+    const v = GRAM_VERBS[i];
+    const mean = ins[n * 2].value.trim(), role = ins[n * 2 + 1].value.trim();
+    return { i, v, mean, role, meanOk: sheetMeanOk(v, mean), roleOk: sheetRole(role) === v[2] };
+  });
+  state.rows = rows;
+  state.duration = Math.round((Date.now() - state.startTime) / 1000);
+  if (state.round === 1) {
+    rows.forEach(r => {
+      if (!r.meanOk) histBumpWrong("g2-" + r.i, +1);
+      if (!r.roleOk) histBumpWrong("g1-" + r.i, +1);
+    });
+  }
+  sheetSaveHistory(true);
+  renderGramSheetResult();
+}
+function sheetScore() {
+  const ok = state.rows.reduce((n, r) => n + r.meanOk + r.roleOk, 0);
+  return { ok, all: state.rows.length * 2 };
+}
+function sheetSaveHistory(isNew) {
+  if (state.round > 1) return;
+  const { ok, all } = sheetScore();
+  const entry = { date: Date.now(), range: `📄 프린트물 ${state.rows.length}개`, qs: all, attempts: all,
+    correct: ok, accuracy: Math.round(ok / all * 100), rounds: 1, duration: state.duration,
+    wrongIds: state.rows.flatMap(r => [...(r.meanOk ? [] : ["g2-" + r.i]), ...(r.roleOk ? [] : ["g1-" + r.i])]) };
+  if (isNew) histSaveHistoryEntry(entry);
+  else {
+    const h = histLoadHistory(); if (h.length) { entry.date = h[0].date; h[0] = entry; }
+    try { localStorage.setItem(QB.hkey, JSON.stringify(h)); } catch (e) {}
+  }
+}
+function renderGramSheetResult() {
+  const { ok, all } = sheetScore();
+  const wrong = state.rows.filter(r => !r.meanOk || !r.roleOk);
+  const mark = (good, typed, answer, kind, i) => good
+    ? `<span class="s-res ok">⭕ ${escapeHtml(typed)}</span>`
+    : `<span class="s-res no"><s>${escapeHtml(typed) || "(빈칸)"}</s><b>${escapeHtml(answer)}</b>
+        ${kind === "mean" && typed ? `<button class="s-fix" data-i="${i}">맞게 쓴 거예요</button>` : ""}</span>`;
+  app.innerHTML = `
+    <div class="result-emoji">${!wrong.length ? "🏆" : ok / all >= .8 ? "🎉" : "💪"}</div>
+    <div class="result-title">${ok} / ${all}점 (${Math.round(ok / all * 100)}%)</div>
+    <div style="text-align:center;color:#999;font-size:.85rem;margin:-6px 0 14px">뜻 ${state.rows.filter(r => r.meanOk).length}/${state.rows.length} ·
+      역할 ${state.rows.filter(r => r.roleOk).length}/${state.rows.length} · ⏱ ${fmtDuration(state.duration)}</div>
+    <div class="sheet">
+      <div class="sheet-row sheet-head"><span>No</span><span>동사</span><span>뜻</span><span>역할</span></div>
+      ${state.rows.map(r => `
+        <div class="sheet-row ${r.meanOk && r.roleOk ? "" : "bad"}">
+          <span class="s-no">${r.i < 29 ? r.i + 1 : r.i + 2}</span>
+          <span class="s-en">${escapeHtml(r.v[0])}</span>
+          ${mark(r.meanOk, r.mean, r.v[1], "mean", r.i)}
+          ${mark(r.roleOk, r.role, GRAM_KIND[r.v[2]], "role", r.i)}
+        </div>
+        ${r.roleOk ? "" : `<div class="s-why">💡 ${escapeHtml(gramWhy(r.v))}</div>`}`).join("")}
+    </div>
+    ${wrong.length ? `<button class="btn-primary" id="btn-sheet-retry">✏️ 틀린 것만 다시 쓰기 (${wrong.length}개)</button>` : ""}
+    <button class="btn-alt" id="btn-sheet-home" style="margin-top:8px">🏠 처음으로</button>`;
+  app.querySelectorAll(".s-fix").forEach(b => b.addEventListener("click", () => {
+    const r = state.rows.find(x => x.i === +b.dataset.i);
+    r.meanOk = true;
+    if (state.round === 1) histBumpWrong("g2-" + r.i, -1);
+    sheetSaveHistory(false);
+    renderGramSheetResult();
+  }));
+  const rb = document.getElementById("btn-sheet-retry");
+  if (rb) rb.addEventListener("click", () => startGramSheet(shuffle(wrong.map(r => r.i)), state.round + 1));
+  document.getElementById("btn-sheet-home").addEventListener("click", renderHistStart);
+  window.scrollTo(0, 0);
+}
+
 // ===== 한국사 기록·오답 통계 (영어와 따로 저장) =====
 
 function histLoadHistory() {
@@ -2539,6 +2713,17 @@ function renderHistStart() {
     <button class="btn-back-sub" id="btn-to-subject">← 과목 선택</button>
     <h1>${QB.emoji} 유하의 ${QB.title} 시험</h1>
     <p class="subtitle">공부할 단원을 고르고 시험을 시작하세요 <span style="color:#ccc;font-size:.72rem">${APP_VERSION}</span></p>
+    ${QB.key === "gram" ? `
+    <div class="sheet-start">
+      <div class="sheet-start-title">📄 프린트물 시험 — 뜻·역할 직접 쓰기</div>
+      <div class="sheet-opts">
+        <label><input type="radio" name="sheetorder" value="paper" checked> 학습지 순서</label>
+        <label><input type="radio" name="sheetorder" value="mix"> 순서 섞기</label>
+        <select id="sheet-count"><option value="0">전체 ${GRAM_VERBS.length}개</option><option value="20">20개</option><option value="10">10개</option></select>
+      </div>
+      <button class="btn-primary" id="btn-sheet-start">📄 프린트물 시험 시작</button>
+    </div>
+    <div class="section-label" style="margin-top:6px">✔ 객관식 연습</div>` : ""}
     <div class="section-label">문제 수</div>
     <div class="count-list">
       ${[10, 20, 30, 0].map(n => `
@@ -2581,6 +2766,16 @@ function renderHistStart() {
     ${histHistoryHTML()}
   `;
   document.getElementById("btn-to-subject").addEventListener("click", renderSubject);
+  const sheetBtn = document.getElementById("btn-sheet-start");
+  if (sheetBtn) sheetBtn.addEventListener("click", () => {
+    let idxs = GRAM_VERBS.map((_, i) => i);
+    const mix = app.querySelector('input[name="sheetorder"]:checked').value === "mix";
+    const lim = parseInt(document.getElementById("sheet-count").value) || 0;
+    if (mix || lim) idxs = shuffle(idxs);
+    if (lim) idxs = idxs.slice(0, lim);
+    if (!mix) idxs.sort((a, b) => a - b);
+    startGramSheet(idxs, 1);
+  });
   const boxes = [...app.querySelectorAll(".lesson-item input")];
   const startBtn = document.getElementById("btn-hist-start");
   const countInputs = [...app.querySelectorAll('.count-item input')];
