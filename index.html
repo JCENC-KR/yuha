@@ -213,6 +213,8 @@
   }
   .subject-card:hover { border-color: #a78bfa; background: #faf8ff; transform: translateY(-2px); }
   .subject-card.hist:hover { border-color: #e0a458; background: #fffaf3; }
+  .subject-card.gram:hover { border-color: #4fb38a; background: #f3fbf7; }
+  .q-text { white-space: pre-line; }
   .subject-card .s-emoji { font-size: 2.4rem; flex-shrink: 0; }
   .subject-card .s-text { display: flex; flex-direction: column; gap: 4px; }
   .subject-card .s-name { font-size: 1.2rem; font-weight: 800; color: #2d2456; }
@@ -925,7 +927,7 @@ function speak(text) {
 }
 
 const app = document.getElementById("app");
-const APP_VERSION = "v2.1 (2026-12-01)"; // 수정할 때마다 올려주면 업데이트 확인이 쉬움
+const APP_VERSION = "v2.2 (2026-12-03)"; // 수정할 때마다 올려주면 업데이트 확인이 쉬움
 
 // ===== 시험 기록 (localStorage) =====
 const MODE_LABELS = { meaning: "📖 기본", spelling: "🔥 고난도", writing: "✍️ 최고난도" };
@@ -2315,21 +2317,137 @@ const HIST_ALL = HIST_UNITS.flatMap(u =>
   u.qs.map((q, i) => ({ ...q, id: u.id + "-" + i, unitName: u.name }))
 );
 
+
+// ============================================================
+// ===== 영어 문법 — to부정사 / 동명사 / 둘 다 목적어로 갖는 3형식 동사 (학습지 53개, 2026-12-03)
+// [영어, 뜻, 종류(T=to부정사만 / G=동명사만 / B=둘 다), 예문(빈칸 ___), 동사원형, ing형, 메모]
+// 동사를 추가하려면 GRAM_VERBS 에 한 줄 붙이면 세 단원(목적어·뜻·빈칸)에 자동으로 들어갑니다.
+// ============================================================
+const GRAM_VERBS = [
+  ["put off", "미루다, 연기하다", "G", "Don't put off ___ your homework.", "do", "doing"],
+  ["keep", "계속하다", "G", "She kept ___ during class.", "talk", "talking"],
+  ["learn", "배우다", "T", "I learned ___ last summer.", "swim", "swimming"],
+  ["hate", "몹시 싫어하다", "B", "I hate ___ in line.", "wait", "waiting"],
+  ["quit", "그만두다", "G", "My dad quit ___.", "smoke", "smoking"],
+  ["attempt", "시도하다", "T", "They attempted ___ the mountain.", "climb", "climbing"],
+  ["fail", "실패하다, ~하지 못하다", "T", "He failed ___ the test.", "pass", "passing"],
+  ["plan", "계획하다", "T", "We plan ___ Jeju this winter.", "visit", "visiting"],
+  ["practice", "연습하다", "G", "She practices ___ the piano every day.", "play", "playing"],
+  ["prefer", "더 좋아하다", "B", "I prefer ___ to school.", "walk", "walking"],
+  ["postpone", "연기하다, 미루다", "G", "They postponed ___ the meeting.", "hold", "holding"],
+  ["ask", "요청하다, 부탁하다", "T", "He asked ___ the menu.", "see", "seeing"],
+  ["manage", "(간신히) ~해내다", "T", "I managed ___ the work on time.", "finish", "finishing"],
+  ["promise", "약속하다", "T", "She promised ___ me tonight.", "call", "calling"],
+  ["need", "필요로 하다", "T", "You need ___ more.", "sleep", "sleeping"],
+  ["deny", "부인하다", "G", "He denied ___ the window.", "break", "breaking"],
+  ["imagine", "상상하다", "G", "Imagine ___ on the moon.", "live", "living"],
+  ["enjoy", "즐기다", "G", "I enjoy ___ books.", "read", "reading"],
+  ["resist", "참다, 저항하다", "G", "I couldn't resist ___ the cake.", "eat", "eating"],
+  ["decide", "결정하다", "T", "We decided ___ home early.", "go", "going"],
+  ["dislike", "싫어하다", "G", "She dislikes ___ up early.", "get", "getting"],
+  ["want", "원하다", "T", "I want ___ a doctor.", "be", "being"],
+  ["refuse", "거절하다", "T", "He refused ___ me.", "help", "helping"],
+  ["pretend", "~인 척하다", "T", "She pretended ___ asleep.", "be", "being"],
+  ["offer", "제안하다, 제공하다", "T", "He offered ___ my bag.", "carry", "carrying"],
+  ["choose", "선택하다, 고르다", "T", "She chose ___ at home.", "stay", "staying"],
+  ["continue", "계속하다", "B", "It continued ___ all day.", "rain", "raining"],
+  ["wish", "소망하다", "T", "I wish ___ you again.", "see", "seeing"],
+  ["recommend", "추천하다", "G", "I recommend ___ this book.", "read", "reading"],
+  ["suggest", "제안하다", "G", "He suggested ___ for a walk.", "go", "going"],
+  ["consent", "동의하다, 승낙하다", "T", "She consented ___ our club.", "join", "joining"],
+  ["tell", "말하다", "T", "Mom told me ___ my room.", "clean", "cleaning",
+    "tell은 보통 'tell + 사람 + to부정사' 모양으로 써요."],
+  ["give up", "포기하다", "G", "Don't give up ___.", "try", "trying"],
+  ["claim", "주장하다", "T", "He claimed ___ the answer.", "know", "knowing"],
+  ["expect", "기대하다, 예상하다", "T", "I expect ___ the game.", "win", "winning"],
+  ["begin", "시작하다", "B", "It began ___ in the morning.", "snow", "snowing"],
+  ["love", "아주 좋아하다, 사랑하다", "B", "I love ___ to music.", "listen", "listening"],
+  ["mind", "꺼리다", "G", "Do you mind ___ the window?", "open", "opening",
+    "Do you mind ~ing? = ~해도 될까요? / ~해 주시겠어요?"],
+  ["like", "좋아하다", "B", "I like ___ pictures.", "draw", "drawing"],
+  ["appear", "~인 것 같다, 나타나다", "T", "He appears ___ tired.", "be", "being"],
+  ["would like", "~하고 싶다", "T", "I would like ___ some water.", "drink", "drinking"],
+  ["delay", "늦추다, 연기하다", "G", "Don't delay ___ the letter.", "send", "sending"],
+  ["hope", "바라다, 희망하다", "T", "I hope ___ you soon.", "see", "seeing"],
+  ["finish", "끝내다", "G", "I finished ___ my homework.", "do", "doing"],
+  ["admit", "인정하다", "G", "He admitted ___ a mistake.", "make", "making"],
+  ["consider", "고려하다", "G", "We are considering ___ to Busan.", "move", "moving"],
+  ["mention", "언급하다", "G", "He mentioned ___ her at the park.", "meet", "meeting"],
+  ["agree", "동의하다", "T", "They agreed ___ us.", "help", "helping"],
+  ["aim", "목표로 하다", "T", "We aim ___ by Friday.", "finish", "finishing"],
+  ["afford", "~할 여유가 있다", "T", "I can't afford ___ a new phone.", "buy", "buying"],
+  ["avoid", "피하다", "G", "You should avoid ___ too much sugar.", "eat", "eating"],
+  ["arrange", "준비하다, 계획을 짜다", "T", "We arranged ___ at noon.", "meet", "meeting"],
+  ["intend", "~할 작정이다, 의도하다", "B", "I intend ___ abroad next year.", "study", "studying",
+    "둘 다 쓰지만 to부정사를 더 많이 써요."]
+];
+const GRAM_KIND = { T: "to부정사", G: "동명사", B: "둘 다" };
+function gramFill(v, how) { return v[3].replace("___", how); }
+function gramWhy(v) {
+  const k = v[2];
+  const ex = k === "T" ? gramFill(v, "to " + v[4])
+    : k === "G" ? gramFill(v, v[5])
+    : gramFill(v, "to " + v[4]) + " = " + gramFill(v, v[5]);
+  return `${v[0]} (${v[1]}) + ${k === "B" ? "to부정사 / 동명사 둘 다" : GRAM_KIND[k] + "만"} → ${ex}`
+    + (v[6] ? "  ※ " + v[6] : "");
+}
+// 뜻 오답: 뜻 낱말이 겹치는 동사(연기하다·제안하다·동의하다·싫어하다 등)는 보기에서 뺀다
+function gramMeanDistractors(v) {
+  const used = v[1].split(/,\s*/);
+  const out = [];
+  for (const o of shuffle(GRAM_VERBS.filter(o => o !== v))) {   // 보기끼리도 뜻이 겹치지 않게
+    const ws = o[1].split(/,\s*/);
+    if (ws.some(w => used.includes(w))) continue;
+    out.push(o[1]); used.push(...ws);
+    if (out.length === 3) break;
+  }
+  return out;
+}
+const GRAM_UNITS = [
+  { id: "g1", name: "① 목적어 종류 고르기", page: "to부정사·동명사·둘 다", part: "to부정사 / 동명사 동사 (53개)",
+    qs: GRAM_VERBS.map(v => ({
+      q: `${v[0]}  (${v[1]})\n뒤에 목적어로 오는 것은?`,
+      a: GRAM_KIND[v[2]], d: Object.values(GRAM_KIND).filter(x => x !== GRAM_KIND[v[2]]),
+      fixed: ["to부정사", "동명사", "둘 다"], why: gramWhy(v) })) },
+  { id: "g2", name: "② 동사 뜻 고르기", page: "영어 → 뜻", part: "to부정사 / 동명사 동사 (53개)",
+    qs: GRAM_VERBS.map(v => ({
+      q: `'${v[0]}'의 뜻은?`, a: v[1], d: gramMeanDistractors(v), why: gramWhy(v) })) },
+  { id: "g3", name: "③ 문장 빈칸 채우기", page: "예문", part: "to부정사 / 동명사 동사 (53개)",
+    qs: GRAM_VERBS.map(v => {
+      const to = "to " + v[4], ing = v[5];
+      const a = v[2] === "T" ? to : v[2] === "G" ? ing : "둘 다 가능";
+      return { q: `빈칸에 알맞은 것은?\n${v[3]}`, a, d: [to, ing, "둘 다 가능"].filter(x => x !== a),
+        fixed: [to, ing, "둘 다 가능"], why: gramWhy(v) };
+    }) }
+];
+const GRAM_ALL = GRAM_UNITS.flatMap(u =>
+  u.qs.map((q, i) => ({ ...q, id: u.id + "-" + i, unitName: u.name }))
+);
+
+// ===== 객관식 문제 은행 (한국사·영어 문법이 같은 화면·기록 방식을 공유) =====
+function makeBank(o) {
+  const parts = [...new Set(o.units.map(u => u.part))];
+  return { ...o, parts, latest: parts[parts.length - 1] };
+}
+const HIST_BANK = makeBank({ key: "hist", title: "한국사", emoji: "🏺", units: HIST_UNITS, all: HIST_ALL,
+  hkey: "yuha-hist-history", wkey: "yuha-hist-wrong" });
+const GRAM_BANK = makeBank({ key: "gram", title: "영어 문법", emoji: "📝", units: GRAM_UNITS, all: GRAM_ALL,
+  hkey: "yuha-gram-history", wkey: "yuha-gram-wrong" });
+let QB = HIST_BANK;
+
 // ===== 한국사 기록·오답 통계 (영어와 따로 저장) =====
-const HIST_HISTORY_KEY = "yuha-hist-history";
-const HIST_WRONG_KEY = "yuha-hist-wrong";
 
 function histLoadHistory() {
-  try { return JSON.parse(localStorage.getItem(HIST_HISTORY_KEY) || "[]"); }
+  try { return JSON.parse(localStorage.getItem(QB.hkey) || "[]"); }
   catch (e) { return []; }
 }
 function histSaveHistoryEntry(entry) {
   const h = histLoadHistory();
   h.unshift(entry);
-  try { localStorage.setItem(HIST_HISTORY_KEY, JSON.stringify(h.slice(0, 50))); } catch (e) {}
+  try { localStorage.setItem(QB.hkey, JSON.stringify(h.slice(0, 50))); } catch (e) {}
 }
 function histLoadWrong() {
-  try { return JSON.parse(localStorage.getItem(HIST_WRONG_KEY) || "{}"); }
+  try { return JSON.parse(localStorage.getItem(QB.wkey) || "{}"); }
   catch (e) { return {}; }
 }
 function histBumpWrong(id, delta) {
@@ -2337,12 +2455,12 @@ function histBumpWrong(id, delta) {
   const next = (stats[id] || 0) + delta;
   if (next <= 0) delete stats[id];
   else stats[id] = next;
-  try { localStorage.setItem(HIST_WRONG_KEY, JSON.stringify(stats)); } catch (e) {}
+  try { localStorage.setItem(QB.wkey, JSON.stringify(stats)); } catch (e) {}
 }
 // 자주 틀리는 문제 (많이 틀린 순, 최대 20개)
 function histReviewQs() {
   const stats = histLoadWrong();
-  return HIST_ALL.filter(q => stats[q.id] > 0)
+  return QB.all.filter(q => stats[q.id] > 0)
     .sort((a, b) => stats[b.id] - stats[a.id])
     .slice(0, 20);
 }
@@ -2352,7 +2470,7 @@ function histRecentWrongQs() {
   histLoadHistory().slice(0, 3).forEach(e =>
     (e.wrongIds || []).forEach(id => { if (!ids.includes(id)) ids.push(id); })
   );
-  return ids.map(id => HIST_ALL.find(q => q.id === id)).filter(Boolean);
+  return ids.map(id => QB.all.find(q => q.id === id)).filter(Boolean);
 }
 function histHistoryHTML() {
   const h = histLoadHistory();
@@ -2365,7 +2483,7 @@ function histHistoryHTML() {
       ${h.length ? `<div class="history-list">
         ${h.map(e => `
           <div class="history-item">
-            <span class="h-mode">🏺 한국사</span>
+            <span class="h-mode">${QB.emoji} ${QB.title}</span>
             <span class="h-score">${e.accuracy}% · ⭕${e.correct} ❌${e.attempts - e.correct}</span>
             <span class="h-range">${e.range}</span>
             ${e.duration != null ? `<span class="h-range">⏱ ${fmtDuration(e.duration)}</span>` : ""}
@@ -2398,9 +2516,17 @@ function renderSubject() {
           <span class="s-desc">${HIST_ALL.length}문제 · 선사~고조선 · 조선 전기 (사회 16~25 · 74~91쪽)</span>
         </span>
       </button>
+      <button class="subject-card gram" id="sub-gram">
+        <span class="s-emoji">📝</span>
+        <span class="s-text">
+          <span class="s-name">영어 문법 시험</span>
+          <span class="s-desc">${GRAM_ALL.length}문제 · to부정사 / 동명사 / 둘 다 목적어로 갖는 동사 ${GRAM_VERBS.length}개</span>
+        </span>
+      </button>
     </div>`;
   document.getElementById("sub-eng").addEventListener("click", renderStart);
-  document.getElementById("sub-hist").addEventListener("click", renderHistStart);
+  document.getElementById("sub-hist").addEventListener("click", () => { QB = HIST_BANK; renderHistStart(); });
+  document.getElementById("sub-gram").addEventListener("click", () => { QB = GRAM_BANK; renderHistStart(); });
 }
 
 // ===== 한국사 시작 화면 =====
@@ -2411,7 +2537,7 @@ function renderHistStart() {
   const recent = histRecentWrongQs();
   app.innerHTML = `
     <button class="btn-back-sub" id="btn-to-subject">← 과목 선택</button>
-    <h1>🏺 유하의 한국사 시험</h1>
+    <h1>${QB.emoji} 유하의 ${QB.title} 시험</h1>
     <p class="subtitle">공부할 단원을 고르고 시험을 시작하세요 <span style="color:#ccc;font-size:.72rem">${APP_VERSION}</span></p>
     <div class="section-label">문제 수</div>
     <div class="count-list">
@@ -2425,12 +2551,12 @@ function renderHistStart() {
       <span class="section-label">시험 범위 (단원)</span>
       <button class="btn-toggle-all" id="btn-hist-toggle">전체 선택/해제</button>
     </div>
-    ${HIST_PARTS.map(pt => `
-    <button class="part-head" data-part="${pt}">${pt} <span>(${HIST_UNITS.filter(u => u.part === pt).reduce((n, u) => n + u.qs.length, 0)}문제 · 누르면 전체 선택/해제)</span></button>
+    ${QB.parts.map(pt => `
+    <button class="part-head" data-part="${pt}">${pt} <span>(${QB.units.filter(u => u.part === pt).reduce((n, u) => n + u.qs.length, 0)}문제 · 누르면 전체 선택/해제)</span></button>
     <div class="lesson-list hist-list">
-      ${HIST_UNITS.filter(u => u.part === pt).map(u => `
+      ${QB.units.filter(u => u.part === pt).map(u => `
         <label class="lesson-item">
-          <input type="checkbox" value="${u.id}" data-part="${u.part}" ${u.part === HIST_LATEST_PART ? "checked" : ""}>
+          <input type="checkbox" value="${u.id}" data-part="${u.part}" ${u.part === QB.latest ? "checked" : ""}>
           <span class="name">${u.name}<span class="unit-page">${u.page}</span></span>
           <span class="count">${u.qs.length}문제</span>
         </label>`).join("")}
@@ -2439,9 +2565,9 @@ function renderHistStart() {
       <input type="checkbox" id="hist-opt-why" checked>
       <span>💡 정답을 확인할 때 해설도 같이 보여주기</span>
     </label>
-    <div class="out-note">📖 <b>책 밖</b> 표시가 붙은 ${HIST_ALL.filter(q => q.out).length}문제는
+    ${QB.all.some(q => q.out) ? `<div class="out-note">📖 <b>책 밖</b> 표시가 붙은 ${QB.all.filter(q => q.out).length}문제는
       교과서에 답이 적혀 있지 않아요 (말풍선 발문·사진만 있는 유물).
-      수업에서 다루는 내용이지만 책에서 찾으면 안 나옵니다.</div>
+      수업에서 다루는 내용이지만 책에서 찾으면 안 나옵니다.</div>` : ""}
     <button class="btn-primary" id="btn-hist-start">시험 시작!</button>
     <div class="range-head" style="margin-top:24px">
       <span class="section-label">복습</span>
@@ -2461,7 +2587,7 @@ function renderHistStart() {
   const pickedLimit = () => parseInt(countInputs.find(r => r.checked).value) || 0;
   const availQs = () => {
     const sel = boxes.filter(b => b.checked).map(b => b.value);
-    return HIST_ALL.filter(q => sel.includes(q.id.split("-")[0]));
+    return QB.all.filter(q => sel.includes(q.id.split("-")[0]));
   };
   const update = () => {
     const avail = availQs().length;
@@ -2494,8 +2620,8 @@ function renderHistStart() {
     // 단원을 고르고 → 그 안에서 섞은 뒤 → 정한 개수만큼 뽑는다
     let qs = shuffle(availQs());
     if (lim) qs = qs.slice(0, lim);
-    const unitPart = sel.length === HIST_UNITS.length
-      ? "전체" : HIST_UNITS.filter(u => sel.includes(u.id)).map(u => u.name.slice(0, 1)).join("");
+    const unitPart = sel.length === QB.units.length
+      ? "전체" : QB.units.filter(u => sel.includes(u.id)).map(u => u.name.slice(0, 1)).join("");
     startHistQuiz(qs, `${unitPart} ${qs.length}문제`, false);
   });
   const b1 = document.getElementById("btn-hist-recent");
@@ -2506,15 +2632,15 @@ function renderHistStart() {
   if (b3) b3.addEventListener("click", renderHistRanking);
   const b4 = document.getElementById("btn-hist-clear-history");
   if (b4) b4.addEventListener("click", () => {
-    if (confirm("한국사 시험 기록을 모두 지울까요?")) {
-      localStorage.removeItem(HIST_HISTORY_KEY);
+    if (confirm(`${QB.title} 시험 기록을 모두 지울까요?`)) {
+      localStorage.removeItem(QB.hkey);
       renderHistStart();
     }
   });
   const b5 = document.getElementById("btn-hist-clear-stats");
   if (b5) b5.addEventListener("click", () => {
-    if (confirm("한국사 오답 통계를 모두 지울까요? 복습 목록이 비워집니다.")) {
-      localStorage.removeItem(HIST_WRONG_KEY);
+    if (confirm(`${QB.title} 오답 통계를 모두 지울까요? 복습 목록이 비워집니다.`)) {
+      localStorage.removeItem(QB.wkey);
       renderHistStart();
     }
   });
@@ -2524,13 +2650,13 @@ function renderHistStart() {
 function renderHistRanking() {
   state = {};
   const stats = histLoadWrong();
-  const ranked = HIST_ALL.filter(q => stats[q.id] > 0)
+  const ranked = QB.all.filter(q => stats[q.id] > 0)
     .sort((a, b) => stats[b.id] - stats[a.id])
     .slice(0, 30);
   const max = ranked.length ? stats[ranked[0].id] : 1;
   const medals = ["🥇", "🥈", "🥉"];
   app.innerHTML = `
-    <h1>📊 많이 틀리는 한국사 문제</h1>
+    <h1>📊 많이 틀리는 ${QB.title} 문제</h1>
     <p class="subtitle">시험에서 틀린 횟수 순이에요 (복습에서 맞히면 줄어들어요)</p>
     ${ranked.length ? `<div class="rank-list">
       ${ranked.map((q, i) => `
@@ -2575,7 +2701,7 @@ function startHistQuiz(qs, range, isReview) {
 function renderHistQuestion() {
   const q = state.queue[state.idx];
   state.answered = false;
-  state.currentChoices = shuffle([q.a, ...q.d]);
+  state.currentChoices = q.fixed ? [...q.fixed] : shuffle([q.a, ...q.d]);
   const progress = (state.idx / state.queue.length) * 100;
   const isRetry = state.round > 1;
 
@@ -2595,7 +2721,7 @@ function renderHistQuestion() {
     <div class="q-box">
       <div class="q-unit">${escapeHtml(q.unitName)}${q.out ? `<span class="q-out">📖 책 밖</span>` : ""}</div>
       <div class="q-text">${escapeHtml(q.q)}</div>
-      <div class="word-hint">알맞은 답을 고르세요 (키보드 1~4)</div>
+      <div class="word-hint">알맞은 답을 고르세요 (키보드 1~${state.currentChoices.length})</div>
     </div>
     <div class="choices">
       ${state.currentChoices.map((c, i) => `
@@ -2706,7 +2832,7 @@ function renderHistResult() {
       : `<div class="wrong-list-title">📌 틀렸던 문제 (복습하세요!)</div>
          <div class="hist-wrong-list">
            ${wrongEntries.map(([id, cnt]) => {
-             const q = HIST_ALL.find(x => x.id === id);
+             const q = QB.all.find(x => x.id === id);
              return `<div class="hist-wrong-item">
                <div class="hw-q">${escapeHtml(q.q)}${q.out ? `<span class="badge-out">📖 책 밖</span>` : ""} <span class="cnt">${cnt}회 틀림</span></div>
                <div class="hw-a">✅ ${escapeHtml(q.a)}</div>
