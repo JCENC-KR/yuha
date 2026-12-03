@@ -216,6 +216,15 @@
   .subject-card.gram:hover { border-color: #4fb38a; background: #f3fbf7; }
   .q-text { white-space: pre-line; }
   /* 프린트물 형식 */
+  .sheet-verb { font-size: 2rem; font-weight: 800; color: #2d2456; text-align: center; margin: 6px 0 2px; display: flex; justify-content: center; align-items: center; gap: 8px; }
+  .w-row { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
+  .w-lab { width: 3em; font-weight: 800; color: #4a3b8c; flex-shrink: 0; }
+  .w-in { flex: 1; margin: 0; }
+  .w-in.w-ok { border-color: #27ae60 !important; background: #f0fbf4; }
+  .w-in.w-no { border-color: #e74c3c !important; background: #fff4f4; }
+  .sheet-ans { background: #f8f7ff; border-radius: 12px; padding: 10px 14px; margin: 8px 0; line-height: 1.8; font-size: .95rem; }
+  .sheet-ex { font-size: .82rem; color: #8a6d1d; line-height: 1.5; margin-top: 4px; }
+
   .sheet-start { border: 2px solid #4fb38a; background: #f3fbf7; border-radius: 14px; padding: 14px; margin-bottom: 18px; }
   .sheet-start-title { font-weight: 800; color: #24734f; margin-bottom: 8px; }
   .sheet-opts { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; font-size: .9rem; margin-bottom: 10px; }
@@ -949,7 +958,7 @@ function speak(text) {
 }
 
 const app = document.getElementById("app");
-const APP_VERSION = "v2.3 (2026-12-03)"; // 수정할 때마다 올려주면 업데이트 확인이 쉬움
+const APP_VERSION = "v2.4 (2026-12-03)"; // 수정할 때마다 올려주면 업데이트 확인이 쉬움
 
 // ===== 시험 기록 (localStorage) =====
 const MODE_LABELS = { meaning: "📖 기본", spelling: "🔥 고난도", writing: "✍️ 최고난도" };
@@ -2501,112 +2510,161 @@ function sheetRole(typed) {
   return "";
 }
 
-function startGramSheet(idxs, round) {
-  state = { subject: "gramsheet", idxs, round: round || 1, startTime: Date.now() };
+// 한 문제씩: 동사를 보고 뜻·역할을 쓰고 → 제출 → 다음 문제. 틀린 동사는 다음 라운드에 다시 나온다.
+// (state.queue 를 쓰지 않는다 — 전역 단축키 처리기가 다른 모드로 오해하지 않게)
+function startGramSheet(idxs) {
+  state = { subject: "gramsheet", list: idxs.slice(), total: idxs.length, idx: 0, round: 1,
+    wrongThisRound: [], wrongCount: {}, wrongParts: {}, totalAttempts: 0, totalCorrect: 0,
+    startTime: Date.now(), answered: false };
+  renderSheetQuestion();
+}
+const sheetNo = i => (i < 29 ? i + 1 : i + 2);   // 학습지 번호 (30번 없음)
+
+function renderSheetQuestion() {
+  const i = state.list[state.idx], v = GRAM_VERBS[i];
+  state.answered = false;
+  const isRetry = state.round > 1;
   app.innerHTML = `
     <div class="top-bar">
-      <span class="round-badge ${round > 1 ? "retry" : ""}">${round > 1 ? `✏️ 틀린 것 다시 쓰기 (${round}차)` : "📄 프린트물 시험"}</span>
+      <span class="round-badge ${isRetry ? "retry" : ""}">${isRetry ? `🔁 틀린 것 다시 쓰기 (${state.round}차)` : "1차 시험"}</span>
       <button class="btn-restart" id="btn-sheet-quit">🏠 처음으로</button>
     </div>
-    <div class="sheet-title"><span class="c-to">to부정사</span>/<span class="c-ing">동명사</span> 또는
-      <span class="c-to">to부정사</span>와 <span class="c-ing">동명사</span> 둘 다 목적어로 갖는 3형식 동사</div>
-    <div class="sheet-help">뜻과 역할(<b>to부정사 / 동명사 / 둘 다</b>)을 쓰세요. Enter를 누르면 다음 칸으로 가요.</div>
-    <div class="sheet">
-      <div class="sheet-row sheet-head"><span>No</span><span>동사</span><span>뜻</span><span>역할</span></div>
-      ${idxs.map((i, n) => `
-        <div class="sheet-row" data-i="${i}">
-          <span class="s-no">${i < 29 ? i + 1 : i + 2}</span>
-          <span class="s-en">${escapeHtml(GRAM_VERBS[i][0])}</span>
-          <input class="s-in s-mean" data-n="${n * 2}" autocomplete="off" spellcheck="false">
-          <input class="s-in s-role" data-n="${n * 2 + 1}" autocomplete="off" spellcheck="false" list="role-list">
-        </div>`).join("")}
+    <div class="progress-track"><div class="progress-fill" style="width:${state.idx / state.list.length * 100}%"></div></div>
+    <div class="progress-text">${state.idx + 1} / ${state.list.length}</div>
+    <div class="score-line">
+      <span class="sc-ok">⭕ 맞음 ${state.totalCorrect}</span>
+      <span class="sc-no">❌ 틀림 ${state.totalAttempts - state.totalCorrect}</span>
     </div>
+    <div class="q-box">
+      <div class="q-unit">📄 학습지 ${sheetNo(i)}번 · 뜻과 역할을 쓰세요</div>
+      <div class="sheet-verb">${escapeHtml(v[0])}
+        <button class="btn-speak" id="btn-speak" title="발음 듣기">🔊</button></div>
+    </div>
+    <label class="w-row"><span class="w-lab">뜻</span>
+      <input class="write-input w-in" id="in-mean" autocomplete="off" spellcheck="false" placeholder="예: 연기하다"></label>
+    <label class="w-row"><span class="w-lab">역할</span>
+      <input class="write-input w-in" id="in-role" autocomplete="off" spellcheck="false" list="role-list" placeholder="to부정사 / 동명사 / 둘 다"></label>
     <datalist id="role-list"><option value="to부정사"><option value="동명사"><option value="둘 다"></datalist>
-    <button class="btn-primary" id="btn-sheet-grade">채점하기</button>`;
-  const ins = [...app.querySelectorAll(".s-in")];
-  ins.forEach((el, k) => el.addEventListener("keydown", e => {
-    if (e.key === "Enter") { e.preventDefault(); (ins[k + 1] || document.getElementById("btn-sheet-grade")).focus(); }
-  }));
+    <div class="write-hint">Enter를 누르면 역할 칸 → 제출로 넘어가요</div>
+    <div class="feedback" id="feedback"></div>
+    <div id="sheet-detail"></div>
+    <button class="btn-next" id="btn-sheet-submit">제출 (Enter)</button>`;
+  const m = document.getElementById("in-mean"), r = document.getElementById("in-role");
+  m.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); r.focus(); } });
+  r.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); sheetSubmit(); } });
+  document.getElementById("btn-sheet-submit").addEventListener("click", sheetSubmit);
+  document.getElementById("btn-speak").addEventListener("click", () => speak(v[0]));
   document.getElementById("btn-sheet-quit").addEventListener("click", () => {
-    if (confirm("시험을 그만두고 처음 화면으로 갈까요? 쓴 답은 사라집니다.")) renderHistStart();
+    if (confirm("시험을 그만두고 처음 화면으로 갈까요? 지금까지의 진행은 사라집니다.")) renderHistStart();
   });
-  document.getElementById("btn-sheet-grade").addEventListener("click", () => {
-    const empty = ins.filter(x => !x.value.trim()).length;
-    if (empty && !confirm(`아직 빈칸이 ${empty}개 있어요. 그래도 채점할까요?`)) return;
-    gradeGramSheet(ins);
-  });
-  ins[0] && ins[0].focus();
+  m.focus();
 }
 
-function gradeGramSheet(ins) {
-  const rows = state.idxs.map((i, n) => {
-    const v = GRAM_VERBS[i];
-    const mean = ins[n * 2].value.trim(), role = ins[n * 2 + 1].value.trim();
-    return { i, v, mean, role, meanOk: sheetMeanOk(v, mean), roleOk: sheetRole(role) === v[2] };
-  });
-  state.rows = rows;
-  state.duration = Math.round((Date.now() - state.startTime) / 1000);
-  if (state.round === 1) {
-    rows.forEach(r => {
-      if (!r.meanOk) histBumpWrong("g2-" + r.i, +1);
-      if (!r.roleOk) histBumpWrong("g1-" + r.i, +1);
-    });
-  }
-  sheetSaveHistory(true);
-  renderGramSheetResult();
-}
-function sheetScore() {
-  const ok = state.rows.reduce((n, r) => n + r.meanOk + r.roleOk, 0);
-  return { ok, all: state.rows.length * 2 };
-}
-function sheetSaveHistory(isNew) {
-  if (state.round > 1) return;
-  const { ok, all } = sheetScore();
-  const entry = { date: Date.now(), range: `📄 프린트물 ${state.rows.length}개`, qs: all, attempts: all,
-    correct: ok, accuracy: Math.round(ok / all * 100), rounds: 1, duration: state.duration,
-    wrongIds: state.rows.flatMap(r => [...(r.meanOk ? [] : ["g2-" + r.i]), ...(r.roleOk ? [] : ["g1-" + r.i])]) };
-  if (isNew) histSaveHistoryEntry(entry);
+function sheetSubmit() {
+  if (state.answered) return;
+  const m = document.getElementById("in-mean"), r = document.getElementById("in-role");
+  if (!m.value.trim() && !r.value.trim()) { m.focus(); return; }
+  state.answered = true;
+  const i = state.list[state.idx], v = GRAM_VERBS[i];
+  const cur = state.cur = { i, mean: m.value.trim(), role: r.value.trim(),
+    meanOk: sheetMeanOk(v, m.value), roleOk: sheetRole(r.value) === v[2] };
+  m.disabled = r.disabled = true;
+  state.totalAttempts++;
+  if (cur.meanOk && cur.roleOk) state.totalCorrect++;
   else {
-    const h = histLoadHistory(); if (h.length) { entry.date = h[0].date; h[0] = entry; }
-    try { localStorage.setItem(QB.hkey, JSON.stringify(h)); } catch (e) {}
+    state.wrongThisRound.push(i);
+    state.wrongCount[i] = (state.wrongCount[i] || 0) + 1;
+    const p = state.wrongParts[i] || (state.wrongParts[i] = new Set());
+    if (!cur.meanOk) p.add("mean");
+    if (!cur.roleOk) p.add("role");
   }
+  if (state.round === 1) {
+    if (!cur.meanOk) histBumpWrong("g2-" + i, +1);
+    if (!cur.roleOk) histBumpWrong("g1-" + i, +1);
+  }
+  showSheetFeedback();
 }
-function renderGramSheetResult() {
-  const { ok, all } = sheetScore();
-  const wrong = state.rows.filter(r => !r.meanOk || !r.roleOk);
-  const mark = (good, typed, answer, kind, i) => good
-    ? `<span class="s-res ok">⭕ ${escapeHtml(typed)}</span>`
-    : `<span class="s-res no"><s>${escapeHtml(typed) || "(빈칸)"}</s><b>${escapeHtml(answer)}</b>
-        ${kind === "mean" && typed ? `<button class="s-fix" data-i="${i}">맞게 쓴 거예요</button>` : ""}</span>`;
+
+function showSheetFeedback() {
+  const cur = state.cur, v = GRAM_VERBS[cur.i];
+  const ok = cur.meanOk && cur.roleOk;
+  document.getElementById("in-mean").classList.add(cur.meanOk ? "w-ok" : "w-no");
+  document.getElementById("in-role").classList.add(cur.roleOk ? "w-ok" : "w-no");
+  const fb = document.getElementById("feedback");
+  fb.className = "feedback " + (ok ? "ok" : "no");
+  fb.textContent = ok ? "⭕ 정답입니다!" : "❌ 틀렸어요!";
+  document.getElementById("sheet-detail").innerHTML = `
+    <div class="sheet-ans">
+      <div>${cur.meanOk ? "⭕" : "❌"} <b>뜻</b> ${escapeHtml(v[1])}
+        ${!cur.meanOk && cur.mean ? `<button class="s-fix" id="btn-sheet-fix">맞게 쓴 거예요</button>` : ""}</div>
+      <div>${cur.roleOk ? "⭕" : "❌"} <b>역할</b> ${GRAM_KIND[v[2]]}</div>
+      <div class="sheet-ex">💡 ${escapeHtml(gramWhy(v))}</div>
+    </div>`;
+  const fix = document.getElementById("btn-sheet-fix");
+  if (fix) fix.addEventListener("click", () => {
+    cur.meanOk = true;
+    if (state.round === 1) histBumpWrong("g2-" + cur.i, -1);
+    const p = state.wrongParts[cur.i]; if (p) p.delete("mean");
+    if (cur.roleOk) {                 // 뜻만 틀렸던 것 → 이 문제는 정답으로
+      state.totalCorrect++;
+      state.wrongThisRound = state.wrongThisRound.filter(x => x !== cur.i);
+      if (--state.wrongCount[cur.i] <= 0) { delete state.wrongCount[cur.i]; delete state.wrongParts[cur.i]; }
+    }
+    document.getElementById("in-mean").classList.remove("w-no");
+    showSheetFeedback();
+    document.querySelector(".sc-ok").textContent = `⭕ 맞음 ${state.totalCorrect}`;
+    document.querySelector(".sc-no").textContent = `❌ 틀림 ${state.totalAttempts - state.totalCorrect}`;
+  });
+  const btn = document.getElementById("btn-sheet-submit");
+  const isLast = state.idx === state.list.length - 1;
+  btn.textContent = isLast && !state.wrongThisRound.length ? "결과 보기 →" : "다음 문제 → (Enter)";
+  btn.onclick = sheetNext;
+  btn.focus();
+}
+
+function sheetNext() {
+  state.idx++;
+  if (state.idx < state.list.length) return renderSheetQuestion();
+  if (state.wrongThisRound.length) {
+    state.round++;
+    state.list = shuffle(state.wrongThisRound);
+    state.wrongThisRound = [];
+    state.idx = 0;
+    return renderSheetQuestion();
+  }
+  renderSheetResult();
+}
+
+function renderSheetResult() {
+  const acc = state.totalAttempts ? Math.round(state.totalCorrect / state.totalAttempts * 100) : 0;
+  const dur = Math.round((Date.now() - state.startTime) / 1000);
+  const wrong = Object.entries(state.wrongCount).sort((a, b) => b[1] - a[1]);
+  const wrongIds = wrong.flatMap(([i]) => [...(state.wrongParts[i] || [])].map(p => (p === "mean" ? "g2-" : "g1-") + i));
+  histSaveHistoryEntry({ date: Date.now(), range: `📄 뜻·역할 쓰기 ${state.total}개`, qs: state.total,
+    attempts: state.totalAttempts, correct: state.totalCorrect, accuracy: acc, rounds: state.round,
+    duration: dur, wrongIds });
   app.innerHTML = `
-    <div class="result-emoji">${!wrong.length ? "🏆" : ok / all >= .8 ? "🎉" : "💪"}</div>
-    <div class="result-title">${ok} / ${all}점 (${Math.round(ok / all * 100)}%)</div>
-    <div style="text-align:center;color:#999;font-size:.85rem;margin:-6px 0 14px">뜻 ${state.rows.filter(r => r.meanOk).length}/${state.rows.length} ·
-      역할 ${state.rows.filter(r => r.roleOk).length}/${state.rows.length} · ⏱ ${fmtDuration(state.duration)}</div>
-    <div class="sheet">
-      <div class="sheet-row sheet-head"><span>No</span><span>동사</span><span>뜻</span><span>역할</span></div>
-      ${state.rows.map(r => `
-        <div class="sheet-row ${r.meanOk && r.roleOk ? "" : "bad"}">
-          <span class="s-no">${r.i < 29 ? r.i + 1 : r.i + 2}</span>
-          <span class="s-en">${escapeHtml(r.v[0])}</span>
-          ${mark(r.meanOk, r.mean, r.v[1], "mean", r.i)}
-          ${mark(r.roleOk, r.role, GRAM_KIND[r.v[2]], "role", r.i)}
-        </div>
-        ${r.roleOk ? "" : `<div class="s-why">💡 ${escapeHtml(gramWhy(r.v))}</div>`}`).join("")}
+    <div class="result-emoji">${!wrong.length ? "🏆" : acc >= 80 ? "🎉" : "💪"}</div>
+    <div class="result-title">${!wrong.length ? "완벽해요! 한 번에 다 맞혔어요!" : "모든 동사를 다 맞혔어요!"}</div>
+    <div class="stats">
+      <div class="stat"><div class="val" style="color:#27ae60">${state.totalCorrect}</div><div class="label">⭕ 맞음</div></div>
+      <div class="stat"><div class="val" style="color:#e74c3c">${state.totalAttempts - state.totalCorrect}</div><div class="label">❌ 틀림</div></div>
+      <div class="stat"><div class="val">${acc}%</div><div class="label">정답률</div></div>
+      <div class="stat"><div class="val">${state.round}</div><div class="label">라운드</div></div>
     </div>
-    ${wrong.length ? `<button class="btn-primary" id="btn-sheet-retry">✏️ 틀린 것만 다시 쓰기 (${wrong.length}개)</button>` : ""}
-    <button class="btn-alt" id="btn-sheet-home" style="margin-top:8px">🏠 처음으로</button>`;
-  app.querySelectorAll(".s-fix").forEach(b => b.addEventListener("click", () => {
-    const r = state.rows.find(x => x.i === +b.dataset.i);
-    r.meanOk = true;
-    if (state.round === 1) histBumpWrong("g2-" + r.i, -1);
-    sheetSaveHistory(false);
-    renderGramSheetResult();
-  }));
-  const rb = document.getElementById("btn-sheet-retry");
-  if (rb) rb.addEventListener("click", () => startGramSheet(shuffle(wrong.map(r => r.i)), state.round + 1));
+    <div style="text-align:center; color:#999; font-size:.88rem; margin:-8px 0 20px">⏱ 걸린 시간: ${fmtDuration(dur)}</div>
+    ${!wrong.length ? `<p class="perfect-msg">틀린 동사가 하나도 없어요 👏</p>`
+      : `<div class="wrong-list-title">📌 틀렸던 동사 (복습하세요!)</div>
+         <div class="hist-wrong-list">
+           ${wrong.map(([i, cnt]) => { const v = GRAM_VERBS[i]; const p = state.wrongParts[i] || new Set(); return `
+             <div class="hist-wrong-item">
+               <div class="hw-q">${escapeHtml(v[0])} <span class="cnt">${cnt}회 틀림${p.size ? " · " + [...p].map(x => x === "mean" ? "뜻" : "역할").join("·") : ""}</span></div>
+               <div class="hw-a">✅ ${escapeHtml(v[1])} · ${GRAM_KIND[v[2]]}</div>
+               <div class="hw-why">💡 ${escapeHtml(gramWhy(v))}</div>
+             </div>`; }).join("")}
+         </div>`}
+    <button class="btn-primary" id="btn-sheet-home">🏠 처음으로</button>`;
   document.getElementById("btn-sheet-home").addEventListener("click", renderHistStart);
-  window.scrollTo(0, 0);
 }
 
 // ===== 한국사 기록·오답 통계 (영어와 따로 저장) =====
@@ -2715,13 +2773,13 @@ function renderHistStart() {
     <p class="subtitle">공부할 단원을 고르고 시험을 시작하세요 <span style="color:#ccc;font-size:.72rem">${APP_VERSION}</span></p>
     ${QB.key === "gram" ? `
     <div class="sheet-start">
-      <div class="sheet-start-title">📄 프린트물 시험 — 뜻·역할 직접 쓰기</div>
+      <div class="sheet-start-title">📄 뜻·역할 쓰기 시험 (학습지 형식)</div>
       <div class="sheet-opts">
         <label><input type="radio" name="sheetorder" value="paper" checked> 학습지 순서</label>
         <label><input type="radio" name="sheetorder" value="mix"> 순서 섞기</label>
         <select id="sheet-count"><option value="0">전체 ${GRAM_VERBS.length}개</option><option value="20">20개</option><option value="10">10개</option></select>
       </div>
-      <button class="btn-primary" id="btn-sheet-start">📄 프린트물 시험 시작</button>
+      <button class="btn-primary" id="btn-sheet-start">📄 뜻·역할 쓰기 시작</button>
     </div>
     <div class="section-label" style="margin-top:6px">✔ 객관식 연습</div>` : ""}
     <div class="section-label">문제 수</div>
@@ -2774,7 +2832,7 @@ function renderHistStart() {
     if (mix || lim) idxs = shuffle(idxs);
     if (lim) idxs = idxs.slice(0, lim);
     if (!mix) idxs.sort((a, b) => a - b);
-    startGramSheet(idxs, 1);
+    startGramSheet(idxs);
   });
   const boxes = [...app.querySelectorAll(".lesson-item input")];
   const startBtn = document.getElementById("btn-hist-start");
