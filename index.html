@@ -966,7 +966,7 @@ function speak(text) {
 }
 
 const app = document.getElementById("app");
-const APP_VERSION = "v2.5 (2026-12-03)"; // 수정할 때마다 올려주면 업데이트 확인이 쉬움
+const APP_VERSION = "v2.6 (2026-12-30)"; // 수정할 때마다 올려주면 업데이트 확인이 쉬움
 
 // ===== 시험 기록 (localStorage) =====
 const MODE_LABELS = { meaning: "📖 기본", spelling: "🔥 고난도", writing: "✍️ 최고난도" };
@@ -1047,7 +1047,7 @@ function recentWrongWords() {
 // ===== 시작 화면 =====
 function renderStart() {
   state = {};
-  speechSynthesis && speechSynthesis.cancel();
+  window.speechSynthesis && window.speechSynthesis.cancel();
   app.innerHTML = `
     <button class="btn-back-sub" id="btn-to-subject-eng">← 과목 선택</button>
     <h1>📝 유하의 영어 시험</h1>
@@ -1170,7 +1170,7 @@ function renderStart() {
 // ===== 오답 랭킹 화면 =====
 function renderRanking() {
   state = {};
-  speechSynthesis && speechSynthesis.cancel();
+  window.speechSynthesis && window.speechSynthesis.cancel();
   const stats = loadWrongStats();
   const ranked = ALL_WORDS
     .filter(w => stats[w.en] > 0)
@@ -1483,7 +1483,7 @@ function nextQuestion() {
 
 // ===== 결과 화면 =====
 function renderResult() {
-  speechSynthesis && speechSynthesis.cancel();
+  window.speechSynthesis && window.speechSynthesis.cancel();
   const wrongEntries = Object.entries(state.wrongCount)
     .sort((a, b) => b[1] - a[1]);
   const accuracy = state.totalAttempts
@@ -2791,7 +2791,7 @@ function histHistoryHTML() {
 // ===== 과목 선택 화면 =====
 function renderSubject() {
   state = {};
-  speechSynthesis && speechSynthesis.cancel();
+  window.speechSynthesis && window.speechSynthesis.cancel();
   app.innerHTML = `
     <h1>📚 유하의 공부방</h1>
     <p class="subtitle">오늘은 어떤 시험을 볼까요? <span style="color:#ccc;font-size:.72rem">${APP_VERSION}</span></p>
@@ -2826,7 +2826,7 @@ function renderSubject() {
 // ===== 한국사 시작 화면 =====
 function renderHistStart() {
   state = {};
-  speechSynthesis && speechSynthesis.cancel();
+  window.speechSynthesis && window.speechSynthesis.cancel();
   const rw = histReviewQs();
   const recent = histRecentWrongQs();
   app.innerHTML = `
